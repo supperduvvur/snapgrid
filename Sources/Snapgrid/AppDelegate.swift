@@ -11,6 +11,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var snapOnDragItem: NSMenuItem!
     private var launchAtLoginItem: NSMenuItem!
     private var gapItems: [NSMenuItem] = []
+    private var actionItems: [WindowAction: NSMenuItem] = [:]
+    private let settingsWindow = SettingsWindowController()
+    private var defaultsObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Don't let one hung app freeze Snapgrid for long.
@@ -21,15 +24,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.toolTip = "Snapgrid"
         statusItem.menu = buildMenu()
 
-        for action in WindowAction.allCases {
-            guard let shortcut = Shortcut.default(for: action) else { continue }
-            let registered = HotKeyCenter.shared.register(shortcut) { [weak self] in
-                self?.windowManager.perform(action)
-            }
-            if !registered { NSLog("Snapgrid: shortcut for \(action.title) is in use by another app") }
-        }
+        ShortcutStore.shared.handler = { [weak self] action in self?.windowManager.perform(action) }
+        ShortcutStore.shared.registerHotKeys()
 
         dragSnapper.isEnabled = Settings.snapOnDrag
+        // The Settings window writes preferences straight to UserDefaults.
+        defaultsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.dragSnapper.isEnabled = Settings.snapOnDrag }
 
         if !Permissions.isTrusted { Permissions.prompt() }
     }
@@ -52,10 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             for action in group {
                 let item = NSMenuItem(title: action.title, action: #selector(runAction(_:)), keyEquivalent: "")
                 item.representedObject = action.rawValue
-                if let shortcut = Shortcut.default(for: action) {
-                    item.keyEquivalent = shortcut.keyEquivalent
-                    item.keyEquivalentModifierMask = shortcut.modifiers
-                }
+                actionItems[action] = item
                 menu.addItem(item)
             }
         }
@@ -80,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(launchAtLoginItem)
 
         menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ","))
         menu.addItem(NSMenuItem(title: "About Snapgrid", action: #selector(showAbout), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Snapgrid on GitHub…", action: #selector(openProjectPage), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Quit Snapgrid", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
@@ -97,6 +97,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         snapOnDragItem.state = Settings.snapOnDrag ? .on : .off
         launchAtLoginItem.state = LaunchAtLogin.isEnabled ? .on : .off
         gapItems.forEach { $0.state = CGFloat($0.tag) == Settings.gap ? .on : .off }
+        // Show each action's current shortcut next to it.
+        for (action, item) in actionItems {
+            let combo = ShortcutStore.shared.combo(for: action)
+            item.keyEquivalent = combo?.menuKeyEquivalent ?? ""
+            item.keyEquivalentModifierMask = combo?.eventModifiers ?? []
+        }
     }
 
     // MARK: Actions
@@ -122,6 +128,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openAccessibilitySettings() {
         Permissions.prompt()
         Permissions.openSettings()
+    }
+
+    @objc private func showSettings() {
+        settingsWindow.show()
     }
 
     @objc private func showAbout() {
