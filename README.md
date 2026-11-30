@@ -27,7 +27,7 @@ Snapgrid lives in the menu bar (no Dock icon). Requires macOS 13 Ventura or late
 
 ## Keyboard shortcuts
 
-All shortcuts use **⌃ Control + ⌥ Option**.
+By default all shortcuts use **⌃ Control + ⌥ Option**. You can change any of them in **Settings** (see below).
 
 | Action | Shortcut |
 | --- | --- |
@@ -61,11 +61,19 @@ Drag a window by its title bar to a screen edge; a preview shows where it will l
 
 Turn this off from the menu bar icon if you only want shortcuts.
 
-## Menu bar options
+## Settings
 
-- **Gap Between Windows**: leave 4–24 pt of space between snapped windows.
-- **Launch at Login**
-- Every action is also available as a menu item.
+Open **Settings…** from the menu bar icon (or press ⌘, while the menu is open).
+
+**Shortcuts tab:** click any shortcut field and press the keys you want.
+- Esc cancels, ⌫ removes the shortcut, and the ⓧ button clears it too.
+- A shortcut needs ⌃, ⌥ or ⌘ (F-keys can be used on their own).
+- Snapgrid won't let two actions share a shortcut. An orange ⚠︎ means macOS or another app already owns that shortcut.
+- **Restore Defaults** puts every shortcut back.
+
+**General tab:** drag-to-snap on/off, gap between windows (4–24 pt), launch at login, and Accessibility status.
+
+Every action is also available as a menu item, which shows its current shortcut.
 
 ## Build from source
 
@@ -83,8 +91,8 @@ This creates `build/Snapgrid.app` (universal: Apple Silicon + Intel) and a relea
 
 Project layout:
 
-- `Sources/SnapgridCore` — window geometry: where each action places a window (no AppKit, unit tested).
-- `Sources/Snapgrid` — the menu bar app: global hotkeys (Carbon), the Accessibility API, drag-to-snap.
+- `Sources/SnapgridCore` — window geometry and the shortcut model (defaults, user changes, validation). No AppKit, unit tested.
+- `Sources/Snapgrid` — the menu bar app: global hotkeys (Carbon), the Accessibility API, drag-to-snap, and the SwiftUI Settings window.
 - `scripts/` — app bundle build script and the icon generator.
 
 > **Note for developers:** builds are ad-hoc signed, so macOS treats each new build as a different app. After rebuilding, remove Snapgrid from the Accessibility list and add it again.
